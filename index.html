@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Déclenchement SMUR - SAMU 18</title>
+<style>
+  :root{
+    --bg:#eef1f5;
+    --panel:#ffffff;
+    --panel2:#f4f6f9;
+    --line:#dbe2ea;
+    --text:#1c2733;
+    --muted:#6b7a8d;
+    --primaire:#b6790a;
+    --primaire-bg:#fdf3e2;
+    --secondaire:#1768a8;
+    --secondaire-bg:#e6f1fb;
+    --astreinte:#1f8a55;
+    --astreinte-bg:#e5f7ee;
+    --busy:#c43a2c;
+    --busy-bg:#fbe9e6;
+    --free:#1f8a55;
+    --free-bg:#e5f7ee;
+    --warn:#b6790a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:18px;
+    font-size:16px;
+  }
+  h1{
+    font-size:1.3rem;
+    letter-spacing:.03em;
+    margin:0 0 2px 0;
+    font-weight:800;
+    color:var(--text);
+  }
+  .sub{
+    font-size:.85rem;
+    color:var(--muted);
+    margin-bottom:16px;
+  }
+  .topbar{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .clock{
+    font-weight:800;
+    font-size:2.2rem;
+    letter-spacing:.04em;
+    color:var(--text);
+    font-variant-numeric:tabular-nums;
+    line-height:1;
+  }
+  .clock-label{
+    font-size:.72rem;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    font-weight:700;
+  }
+  .controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+  }
+  .controls input{
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:1rem;
+    background:var(--panel);
+    color:var(--text);
+  }
+
+  /* ---- Sections générales ---- */
+  .panel-block{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:16px;
+    margin-bottom:16px;
+    box-shadow:0 1px 2px rgba(20,30,45,.04);
+  }
+  .section-label{
+    font-size:.78rem;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--muted);
+    font-weight:800;
+    margin:0 0 12px 0;
+  }
+
+  /* ---- Sélecteur de mission : gros pavés ---- */
+  .mission-buttons{
+    display:grid;
+    grid-template-columns:repeat(2, 1fr);
+    gap:10px;
+  }
+  @media (min-width:560px){
+    .mission-buttons{ grid-template-columns:repeat(4, 1fr); }
+  }
+  .mission-btn{
+    position:relative;
+    text-align:left;
+    padding:18px 14px;
+    border:2px solid var(--line);
+    border-radius:10px;
+    background:var(--panel2);
+    cursor:pointer;
+    color:var(--text);
+    transition:transform .08s, border-color .12s, background .12s;
+    min-height:78px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+  }
+  .mission-btn:active{ transform:scale(.97); }
+  .mission-btn .cat{
+    display:block;
+    font-size:.7rem;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    font-weight:800;
+    margin-bottom:4px;
+  }
+  .mission-btn .lbl{
+    font-size:1.1rem;
+    font-weight:800;
+    line-height:1.2;
+    color:var(--text);
+  }
+  .mission-btn.tag-primaire .cat{ color:var(--primaire); }
+  .mission-btn.tag-secondaire .cat{ color:var(--secondaire); }
+  .mission-btn.tag-primaire{ border-color:#f0d9b3; }
+  .mission-btn.tag-secondaire{ border-color:#bcdcf5; }
+  .mission-btn.tag-primaire.selected{
+    border-color:var(--primaire);
+    background:var(--primaire-bg);
+  }
+  .mission-btn.tag-secondaire.selected{
+    border-color:var(--secondaire);
+    background:var(--secondaire-bg);
+  }
+  .mission-btn.selected::after{
+    content:"✓";
+    position:absolute;
+    top:10px;
+    right:12px;
+    font-weight:900;
+    font-size:1.2rem;
+  }
+  .mission-btn.tag-primaire.selected::after{ color:var(--primaire); }
+  .mission-btn.tag-secondaire.selected::after{ color:var(--secondaire); }
+
+  /* ---- Résultat / attribution ---- */
+  .result{
+    min-height:40px;
+  }
+  .assignment-card{
+    border:2px solid var(--free);
+    border-radius:10px;
+    padding:18px;
+    background:var(--free-bg);
+    margin-bottom:12px;
+  }
+  .assignment-card.unavailable{
+    border-color:var(--busy);
+    background:var(--busy-bg);
+  }
+  .assignment-card.forced{
+    border-color:var(--astreinte);
+    background:var(--astreinte-bg);
+  }
+  .assignment-card .role-label{
+    font-size:.75rem;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--muted);
+    font-weight:800;
+    margin-bottom:4px;
+  }
+  .assignment-card .team-name{
+    font-size:1.05rem;
+    font-weight:700;
+    margin-bottom:6px;
+    color:var(--text);
+  }
+  .assignment-card .dect-big{
+    font-size:2.6rem;
+    font-weight:900;
+    letter-spacing:.04em;
+    color:var(--text);
+    line-height:1;
+    margin:2px 0 10px 0;
+    font-variant-numeric:tabular-nums;
+  }
+  .assignment-card .note{
+    font-size:.88rem;
+    color:var(--muted);
+    line-height:1.45;
+  }
+  .assignment-card .note.alert{
+    color:var(--astreinte);
+    font-weight:700;
+  }
+  .assignment-card .note.busy-note{
+    color:var(--busy);
+    font-weight:700;
+  }
+  .no-selection{
+    font-size:1rem;
+    color:var(--muted);
+    text-align:center;
+    padding:24px 0;
+  }
+  .mission-meta{
+    font-size:.85rem;
+    color:var(--muted);
+    margin-bottom:12px;
+    font-weight:600;
+  }
+
+  .btn-row{
+    display:flex;
+    gap:8px;
+  }
+  .btn{
+    flex:1;
+    padding:18px 14px;
+    border:none;
+    border-radius:10px;
+    font-size:1.1rem;
+    font-weight:800;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    cursor:pointer;
+    color:#fff;
+    background:var(--busy);
+    transition:transform .08s, filter .12s;
+  }
+  .btn:active{ transform:scale(.97); }
+  .btn:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+    background:var(--line);
+    color:var(--muted);
+  }
+  .btn.secondary{
+    background:var(--panel2);
+    color:var(--text);
+    text-transform:none;
+    font-size:.9rem;
+    padding:10px 16px;
+    font-weight:700;
+    letter-spacing:0;
+    border:1px solid var(--line);
+  }
+
+  /* ---- Etat des équipes ---- */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(180px,1fr));
+    gap:10px;
+  }
+  .card{
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px 14px;
+    border-left:6px solid var(--line);
+    font-size:.85rem;
+    opacity:.6;
+    transition:opacity .15s;
+  }
+  .card.busy{ border-left-color:var(--busy); opacity:1; background:var(--busy-bg); }
+  .card.astreinte{ border-left-color:var(--astreinte); opacity:1; background:var(--astreinte-bg); }
+  .card.available{ border-left-color:var(--free); opacity:1; background:var(--free-bg); }
+  .card.warn{ border-left-color:var(--line); }
+  .card h3{
+    margin:0 0 6px 0;
+    font-size:.9rem;
+    color:var(--text);
+    font-weight:800;
+  }
+  .dect{
+    font-size:1.25rem;
+    font-weight:900;
+    color:var(--text);
+    letter-spacing:.03em;
+    margin-bottom:8px;
+    font-variant-numeric:tabular-nums;
+  }
+  .status-line{
+    font-size:.72rem;
+    margin:0 0 6px 0;
+    padding:4px 9px;
+    border-radius:6px;
+    background:var(--line);
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    font-weight:800;
+    display:inline-block;
+  }
+  .status-line.is-busy{
+    background:#f6cdc6;
+    color:var(--busy);
+  }
+  .status-line.is-astreinte{
+    background:#c9ecd9;
+    color:var(--astreinte);
+  }
+  .status-line.is-available{
+    background:#c9ecd9;
+    color:var(--astreinte);
+  }
+  .status-line.is-warn{
+    color:var(--muted);
+    background:var(--line);
+  }
+  .card .mission-text{
+    font-size:.78rem;
+    color:var(--muted);
+    margin-top:2px;
+    line-height:1.45;
+  }
+  .free-btn{
+    margin-top:8px;
+    width:100%;
+    padding:8px 10px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    border-radius:6px;
+    font-size:.75rem;
+    cursor:pointer;
+    color:var(--text);
+    font-weight:700;
+  }
+
+  /* ---- Journal ---- */
+  .log h3{
+    margin:0 0 10px 0;
+    font-size:.78rem;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--muted);
+    font-weight:800;
+  }
+  .log-entry{
+    font-size:.88rem;
+    padding:8px 0;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    color:var(--text);
+  }
+  .log-entry:last-child{ border-bottom:none; }
+  .log-time{
+    font-weight:800;
+    color:var(--muted);
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  .empty-log{
+    font-size:.85rem;
+    color:var(--muted);
+    font-style:italic;
+  }
+  .reset-btn{
+    margin-top:14px;
+    padding:10px 16px;
+    border:1px solid var(--line);
+    background:var(--panel2);
+    border-radius:8px;
+    font-size:.82rem;
+    cursor:pointer;
+    color:var(--text);
+    font-weight:700;
+  }
+
+  /* ---- Toast ---- */
+  .toast{
+    position:fixed;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%) translateY(20px);
+    background:var(--free);
+    color:#fff;
+    padding:14px 24px;
+    border-radius:10px;
+    font-size:1rem;
+    font-weight:800;
+    opacity:0;
+    transition:opacity .25s, transform .25s;
+    z-index:60;
+    pointer-events:none;
+    text-align:center;
+    max-width:92%;
+    box-shadow:0 8px 24px rgba(20,30,45,.25);
+  }
+  .toast.show{
+    opacity:1;
+    transform:translateX(-50%) translateY(0);
+  }
+
+  footer{
+    margin-top:20px;
+    font-size:.75rem;
+    color:var(--muted);
+    text-align:center;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>Déclenchement SMUR</h1>
+    <div class="sub">SAMU 18 du Cher — sélectionnez une mission, le DECT s'attribue automatiquement</div>
+  </div>
+  <div style="text-align:right;">
+    <div class="clock-label">Heure</div>
+    <div class="clock" id="clockDisplay">--:--</div>
+  </div>
+</div>
+
+<div class="controls" style="margin-bottom:14px;">
+  <input type="time" id="manualTime" title="Forcer une heure (test)">
+  <button class="btn secondary" id="useNowBtn">Heure réelle</button>
+</div>
+
+<div class="panel-block">
+  <div class="section-label">Mission</div>
+  <div class="mission-buttons" id="missionButtons"></div>
+</div>
+
+<div class="panel-block result">
+  <div class="section-label">Équipe / DECT</div>
+  <div id="resultArea"><div class="no-selection">Choisissez une mission ci-dessus</div></div>
+</div>
+
+<div class="panel-block">
+  <div class="section-label">État des équipes</div>
+  <div class="grid" id="teamsGrid"></div>
+</div>
+
+<div class="panel-block log">
+  <h3>Journal des déclenchements</h3>
+  <div id="logList"><div class="empty-log">Aucun déclenchement enregistré.</div></div>
+  <button class="reset-btn" id="resetLogBtn">Réinitialiser le journal</button>
+</div>
+
+<footer>Outil interne — basé sur le tableau d'organisation équipe SMUR primaire et secondaire</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =================================================================
+// PLANNING : pour chaque équipe, liste de créneaux horaires (en minutes
+// depuis 00:00, gérant le passage à minuit pour les équipes de nuit).
+// Chaque créneau porte des tags ("primaire", "secondaire", "astreinte")
+// qui indiquent quel(s) type(s) de mission cette équipe peut assurer
+// à ce moment-là.
+// =================================================================
+
+function hm(h,m){ return h*60+m; }
+
+const TEAMS = [
+  {
+    id: "amb_jour1",
+    name: "Ambulancier JOUR 1",
+    dect: "DECT 7570",
+    role: "ambulancier",
+    slots: [
+      {start:hm(7,0),  end:hm(14,0), mission:"Primaire + secondaire hors département", tags:["primaire","secondaire_extra_dept"]},
+      {start:hm(15,0), end:hm(18,0), mission:"Primaire", tags:["primaire"]}
+    ]
+  },
+  {
+    id: "ide_jour1",
+    name: "IDE JOUR 1",
+    dect: "DECT 7572",
+    role: "ide",
+    slots: [
+      {start:hm(7,0),  end:hm(14,0), mission:"Primaire + secondaire hors département", tags:["primaire","secondaire_extra_dept"]},
+      {start:hm(15,0), end:hm(18,0), mission:"Primaire", tags:["primaire"]}
+    ]
+  },
+  {
+    id: "amb_jour2",
+    name: "Ambulancier JOUR 2",
+    dect: "DECT 7574",
+    role: "ambulancier",
+    slots: [
+      {start:hm(10,0), end:hm(15,0), mission:"Primaire 2ème intention + secondaire inter département", tags:["primaire","secondaire_inter_dept"]},
+      {start:hm(15,0), end:hm(18,0), mission:"Secondaire", tags:["secondaire"]},
+      {start:hm(18,0), end:hm(19,0), mission:"Secondaire inter département", tags:["secondaire_inter_dept"]}
+    ]
+  },
+  {
+    id: "ide_jour2",
+    name: "IDE JOUR 2",
+    dect: "DECT 7576",
+    role: "ide",
+    slots: [
+      {start:hm(10,0), end:hm(15,0), mission:"Primaire 2ème intention + secondaire inter département", tags:["primaire","secondaire_inter_dept"]},
+      {start:hm(15,0), end:hm(18,0), mission:"Secondaire", tags:["secondaire"]},
+      {start:hm(18,0), end:hm(19,0), mission:"Secondaire inter département", tags:["secondaire_inter_dept"]}
+    ]
+  },
+  {
+    id: "amb_nuit1",
+    name: "Ambulancier NUIT 1",
+    dect: "DECT 7571",
+    role: "ambulancier",
+    slots: [
+      {start:hm(19,0), end:hm(22,0), mission:"Primaire + secondaire hors département", tags:["primaire","secondaire","secondaire_extra_dept"]},
+      {start:hm(22,0), end:hm(27,0), mission:"Primaire et Secondaire", tags:["primaire","secondaire"]}, // 22h -> 3h
+      {start:hm(27,0), end:hm(31,0), mission:"Primaire", tags:["primaire"]} // 3h -> 7h
+    ]
+  },
+  {
+    id: "ide_nuit1",
+    name: "IDE NUIT 1",
+    dect: "DECT 7573",
+    role: "ide",
+    slots: [
+      {start:hm(19,0), end:hm(22,0), mission:"Primaire + secondaire hors département", tags:["primaire","secondaire","secondaire_extra_dept"]},
+      {start:hm(22,0), end:hm(27,0), mission:"Primaire et Secondaire", tags:["primaire","secondaire"]}, // 22h -> 3h
+      {start:hm(27,0), end:hm(31,0), mission:"Primaire", tags:["primaire"]} // 3h -> 7h
+    ]
+  },
+  {
+    id: "amb_nuit2",
+    name: "Ambulancier NUIT 2",
+    dect: "DECT 7575",
+    role: "ambulancier",
+    slots: [
+      {start:hm(7,0), end:hm(10,0),  mission:"Primaire 2ème intention + secondaire inter département", tags:["primaire","secondaire_inter_dept"]},
+      {start:hm(22,0), end:hm(31,0), mission:"Astreinte : primaire + secondaire si 1ère équipe sortie", tags:["primaire","secondaire"], astreinte:true}
+    ]
+  },
+  {
+    id: "ide_nuit2",
+    name: "IDE NUIT 2",
+    dect: "DECT 7577",
+    role: "ide",
+    slots: [
+      {start:hm(7,0), end:hm(10,0),  mission:"Primaire 2ème intention + secondaire inter département", tags:["primaire","secondaire_inter_dept"]},
+      {start:hm(22,0), end:hm(31,0), mission:"Primaire + secondaire si 1ère équipe sortie", tags:["primaire","secondaire"], astreinte:true}
+    ]
+  }
+];
+
+// =================================================================
+// MISSIONS sélectionnables. Chaque mission précise :
+// - tag: "primaire" ou "secondaire" -> filtre les créneaux d'équipe
+// - roles: rôles requis ("ambulancier" et/ou "ide")
+// =================================================================
+const MISSIONS = [
+  {id:"primaire",  label:"Primaire", cat:"Primaire", tag:"primaire",   roles:["ambulancier","ide"]},
+  {id:"secondaire",label:"Secondaire", cat:"Secondaire", tag:"secondaire", roles:["ambulancier","ide"],
+    subOptions:[
+      {id:"secondaire_local_inter", label:"Local / Inter-département", tag:["secondaire","secondaire_inter_dept"]},
+      {id:"secondaire_extra", label:"Extra-département", tag:"secondaire_extra_dept"}
+    ]
+  },
+  {id:"tiih",      label:"TIIH (Ambu ou IDE)", cat:"Secondaire", tag:"secondaire", roles:["ambulancier","ide"], tiihChoice:true},
+  {id:"rhi",       label:"RHI (Ambu + IDE)", cat:"Secondaire", tag:"secondaire", roles:["ambulancier","ide"]}
+];
+
+// =================================================================
+// État runtime
+// =================================================================
+let manualMinutes = null;
+let selectedMissionId = null;
+let selectedSubOptionId = null;
+let triggerLog = [];
+let busyTeams = {}; // teamId -> {mission, since}
+
+// =================================================================
+// Helpers temps
+// =================================================================
+function nowMinutes(){
+  if(manualMinutes !== null) return manualMinutes;
+  const d = new Date();
+  return d.getHours()*60 + d.getMinutes();
+}
+
+function minutesToHHMM(mins){
+  const m = ((mins % 1440)+1440)%1440;
+  const h = Math.floor(m/60);
+  const mm = m%60;
+  return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+}
+
+function getActiveSlot(team, currentMin){
+  for(const c of [currentMin, currentMin+1440]){
+    for(const slot of team.slots){
+      if(c >= slot.start && c < slot.end){
+        return slot;
+      }
+    }
+  }
+  return null;
+}
+
+// =================================================================
+// Logique d'attribution : pour une mission donnée et un rôle requis,
+// trouve la (les) équipe(s) la (les) plus appropriée(s) selon l'heure.
+//
+// Ordre de priorité pour chaque rôle :
+//  1. Equipe du rôle dont le créneau actif porte le tag demandé ET non occupée
+//  2. Equipe en astreinte du rôle dont le créneau actif porte le tag demandé ET non occupée
+//  3. Equipe du rôle dont le créneau actif porte le tag demandé mais occupée (signalé indisponible)
+//  4. Aucune équipe planifiée pour ce rôle/tag à cette heure (hors plage)
+// =================================================================
+function findAssignment(role, tagOrTags, cur){
+  const candidates = TEAMS.filter(t => t.role === role);
+  const tags = Array.isArray(tagOrTags) ? tagOrTags : [tagOrTags];
+
+  let primary = null;   // dispo, non astreinte
+  let standby = null;   // dispo, astreinte
+  let busyMatch = null; // matche mais occupée
+
+  for(const team of candidates){
+    const slot = getActiveSlot(team, cur);
+    if(!slot) continue;
+    if(!slot.tags.some(t => tags.includes(t))) continue;
+
+    const isBusy = !!busyTeams[team.id];
+
+    if(isBusy){
+      if(!busyMatch) busyMatch = {team, slot};
+      continue;
+    }
+
+    if(slot.astreinte){
+      if(!standby) standby = {team, slot};
+    } else {
+      if(!primary) primary = {team, slot};
+    }
+  }
+
+  if(primary) return {status:"ok", ...primary};
+  if(standby) return {status:"astreinte", ...standby};
+  if(busyMatch) return {status:"busy", ...busyMatch};
+  return {status:"none"};
+}
+
+// =================================================================
+// Rendu : boutons de mission
+// =================================================================
+function renderMissionButtons(){
+  const container = document.getElementById('missionButtons');
+  container.innerHTML = MISSIONS.map(m => {
+    const tagClass = m.tag === "primaire" ? "tag-primaire" : "tag-secondaire";
+    const sel = m.id === selectedMissionId ? "selected" : "";
+    return `<button class="mission-btn ${tagClass} ${sel}" data-mission="${m.id}">
+      <span class="cat">${m.cat}</span><span class="lbl">${m.label}</span>
+    </button>`;
+  }).join('');
+
+  container.querySelectorAll('.mission-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      selectedMissionId = btn.dataset.mission;
+      selectedSubOptionId = null;
+      renderAll();
+    });
+  });
+}
+
+// =================================================================
+// Rendu : zone résultat (attribution automatique)
+// =================================================================
+function renderResult(){
+  const area = document.getElementById('resultArea');
+  if(!selectedMissionId){
+    area.innerHTML = '<div class="no-selection">Sélectionnez une mission ci-dessus.</div>';
+    return;
+  }
+
+  const mission = MISSIONS.find(m=>m.id===selectedMissionId);
+  const cur = nowMinutes();
+
+  // Si la mission propose des sous-options (ex: Secondaire -> Local / Inter / Extra)
+  // et qu'aucune n'est encore choisie, afficher le sous-menu et stopper ici.
+  if(mission.subOptions && !selectedSubOptionId){
+    const subBtns = mission.subOptions.map(s=>`
+      <button class="mission-btn tag-secondaire" data-suboption="${s.id}" style="min-height:64px;">
+        <span class="lbl">${s.label}</span>
+      </button>`).join('');
+    area.innerHTML = `
+      <div class="mission-meta"><strong>Mission :</strong> ${mission.label} — choisissez la zone</div>
+      <div class="mission-buttons">${subBtns}</div>
+    `;
+    area.querySelectorAll('[data-suboption]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        selectedSubOptionId = btn.dataset.suboption;
+        renderAll();
+      });
+    });
+    return;
+  }
+
+  // Détermine le tag effectif à utiliser pour l'attribution
+  let effectiveTag = mission.tag;
+  let displayLabel = mission.label;
+  if(mission.subOptions && selectedSubOptionId){
+    const sub = mission.subOptions.find(s=>s.id===selectedSubOptionId);
+    effectiveTag = sub.tag;
+    displayLabel = `${mission.label} — ${sub.label}`;
+  }
+
+  let html = '';
+  let allReady = true;
+  let assignments = [];
+
+  mission.roles.forEach(role => {
+    const result = findAssignment(role, effectiveTag, cur);
+    assignments.push({role, result});
+
+    const roleLabel = role === "ambulancier" ? "Ambulancier" : "IDE";
+
+    if(result.status === "ok" || result.status === "astreinte"){
+      const note = result.status === "astreinte"
+        ? `<div class="note alert">Équipe en astreinte — mobilisable si la 1ère équipe est déjà sortie.</div>`
+        : '';
+
+      // En mode TIIH (choix), chaque rôle a son propre bouton de déclenchement
+      const tiihBtn = mission.tiihChoice
+        ? `<div class="btn-row" style="margin-top:10px;"><button class="btn" data-tiih-role="${role}">Bipper ${roleLabel}</button></div>`
+        : '';
+
+      html += `
+        <div class="assignment-card ${result.status==='astreinte' ? 'forced':''}" style="margin-bottom:10px;">
+          <div class="role-label">${roleLabel}</div>
+          <div class="team-name">${result.team.name}</div>
+          <div class="dect-big">${result.team.dect}</div>
+          <div class="note">Mission active : ${result.slot.mission}</div>
+          ${note}
+          ${tiihBtn}
+        </div>`;
+    } else if(result.status === "busy"){
+      allReady = false;
+      html += `
+        <div class="assignment-card unavailable" style="margin-bottom:10px;">
+          <div class="role-label">${roleLabel}</div>
+          <div class="team-name">${result.team.name}</div>
+          <div class="dect-big">${result.team.dect}</div>
+          <div class="note busy-note">⚠ Équipe déjà en intervention depuis ${busyTeams[result.team.id].since} (${busyTeams[result.team.id].mission}). Ce DECT reste le bipeur correspondant mais l'équipe est indisponible.</div>
+        </div>`;
+    } else {
+      allReady = false;
+      html += `
+        <div class="assignment-card unavailable" style="margin-bottom:10px;">
+          <div class="role-label">${roleLabel}</div>
+          <div class="team-name">Aucune équipe planifiée</div>
+          <div class="note busy-note">⚠ Aucun ${roleLabel.toLowerCase()} n'assure ce type de mission à ${minutesToHHMM(cur)} d'après le planning.</div>
+        </div>`;
+    }
+  });
+
+  let btnHTML = '';
+  if(mission.tiihChoice){
+    // Pas de bouton global : chaque carte a son propre bouton (ou aucun si indisponible)
+    if(!allReady){
+      btnHTML = `<div class="note alert" style="margin-top:6px;">Une des équipes est indisponible ou hors plage — vérifiez le tableau ci-dessous avant de bipper.</div>`;
+    }
+  } else if(allReady){
+    btnHTML = `<div class="btn-row"><button class="btn" id="confirmTriggerBtn">Déclencher le(s) bipeur(s)</button></div>`;
+  } else {
+    btnHTML = `<div class="btn-row"><button class="btn" disabled>Déclenchement impossible</button></div>
+               <div class="note alert" style="margin-top:6px;">Vérifiez le tableau ci-dessous : l'équipe attribuable est indisponible ou hors plage. Vous pouvez attendre, marquer l'équipe occupée comme rentrée, ou bipeur manuellement le DECT indiqué.</div>`;
+  }
+
+  const backBtn = mission.subOptions
+    ? `<button class="btn secondary" id="backSubBtn" style="margin-bottom:8px;">← Changer la zone</button><br>`
+    : '';
+
+  area.innerHTML = `${backBtn}<div style="font-size:.85rem; color:#777; margin-bottom:8px;"><strong>Mission :</strong> ${displayLabel} — Heure : ${minutesToHHMM(cur)}</div>` + html + btnHTML;
+
+  const backBtnEl = document.getElementById('backSubBtn');
+  if(backBtnEl){
+    backBtnEl.addEventListener('click', ()=>{
+      selectedSubOptionId = null;
+      renderAll();
+    });
+  }
+
+  if(mission.tiihChoice){
+    area.querySelectorAll('[data-tiih-role]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const role = btn.dataset.tiihRole;
+        const a = assignments.find(x=>x.role===role);
+        triggerSingle(mission, a, cur, displayLabel);
+      });
+    });
+  } else {
+    const confirmBtn = document.getElementById('confirmTriggerBtn');
+    if(confirmBtn){
+      confirmBtn.addEventListener('click', ()=> triggerMission(mission, assignments, cur, displayLabel));
+    }
+  }
+}
+
+// =================================================================
+// Déclenchement effectif — mission standard (tous les rôles à la fois)
+// =================================================================
+function triggerMission(mission, assignments, cur, displayLabel){
+  const label = displayLabel || mission.label;
+  const triggeredTeams = [];
+
+  assignments.forEach(a => {
+    if(a.result.status === "ok" || a.result.status === "astreinte"){
+      busyTeams[a.result.team.id] = { mission: label, since: minutesToHHMM(cur) };
+      triggeredTeams.push(`${a.result.team.name} (${a.result.team.dect})`);
+    }
+  });
+
+  triggerLog.push({
+    time: minutesToHHMM(cur),
+    team: triggeredTeams.join(' + '),
+    mission: label
+  });
+
+  renderAll();
+  showToast(`Bip envoyé — ${label} → ${triggeredTeams.join(' + ')}`);
+}
+
+// =================================================================
+// Déclenchement effectif — TIIH : un seul équipier (Ambu ou IDE)
+// =================================================================
+function triggerSingle(mission, assignment, cur, displayLabel){
+  const label = displayLabel || mission.label;
+  const a = assignment.result;
+  if(a.status !== "ok" && a.status !== "astreinte") return;
+
+  busyTeams[a.team.id] = { mission: label, since: minutesToHHMM(cur) };
+
+  triggerLog.push({
+    time: minutesToHHMM(cur),
+    team: `${a.team.name} (${a.team.dect})`,
+    mission: label
+  });
+
+  renderAll();
+  showToast(`Bip envoyé — ${label} → ${a.team.name} (${a.team.dect})`);
+}
+
+// =================================================================
+// Rendu : état des équipes
+// =================================================================
+function renderTeams(){
+  const grid = document.getElementById('teamsGrid');
+  grid.innerHTML = '';
+  const cur = nowMinutes();
+
+  TEAMS.forEach(team => {
+    const slot = getActiveSlot(team, cur);
+    const isBusy = !!busyTeams[team.id];
+    const isAstreinte = slot && slot.astreinte && !isBusy;
+    const isOffDuty = !slot;
+    const isAvailable = !isBusy && !isAstreinte && !isOffDuty;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    if(isBusy) card.classList.add('busy');
+    else if(isAstreinte) card.classList.add('astreinte');
+    else if(isAvailable) card.classList.add('available');
+    else if(isOffDuty) card.classList.add('warn');
+
+    let statusHTML = '';
+    if(isBusy){
+      const b = busyTeams[team.id];
+      statusHTML = `<div class="status-line is-busy">⚠ En intervention depuis ${b.since}</div>`;
+    } else if(isOffDuty){
+      statusHTML = `<div class="status-line is-warn">Hors service</div>`;
+    } else if(isAstreinte){
+      statusHTML = `<div class="status-line is-astreinte">Astreinte</div>`;
+    } else {
+      statusHTML = `<div class="status-line is-available">Disponible</div>`;
+    }
+
+    let missionLine = '';
+    if(isBusy){
+      missionLine = `<div class="mission-text">${busyTeams[team.id].mission}</div>`;
+    } else if(slot){
+      missionLine = `<div class="mission-text">${slot.mission}</div>`;
+    }
+
+    const freeBtn = isBusy ? `<button class="free-btn" data-team="${team.id}">Marquer rentrée / disponible</button>` : '';
+
+    card.innerHTML = `
+      <h3>${team.name}</h3>
+      <div class="dect">${team.dect}</div>
+      ${statusHTML}
+      ${missionLine}
+      ${freeBtn}
+    `;
+
+    grid.appendChild(card);
+  });
+
+  grid.querySelectorAll('.free-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      delete busyTeams[btn.dataset.team];
+      renderAll();
+      showToast("Équipe marquée disponible");
+    });
+  });
+}
+
+// =================================================================
+// Rendu : journal
+// =================================================================
+function renderLog(){
+  const list = document.getElementById('logList');
+  if(triggerLog.length === 0){
+    list.innerHTML = '<div class="empty-log">Aucun déclenchement enregistré.</div>';
+    return;
+  }
+  list.innerHTML = triggerLog.slice().reverse().map(e=>`
+    <div class="log-entry">
+      <span><strong>${e.team}</strong> — ${e.mission}</span>
+      <span class="log-time">${e.time}</span>
+    </div>
+  `).join('');
+}
+
+// =================================================================
+// Rendu : horloge
+// =================================================================
+function renderClock(){
+  const cur = nowMinutes();
+  const suffix = manualMinutes !== null ? " (heure forcée)" : "";
+  document.getElementById('clockDisplay').textContent = minutesToHHMM(cur) + suffix;
+}
+
+function renderAll(){
+  renderClock();
+  renderMissionButtons();
+  renderResult();
+  renderTeams();
+  renderLog();
+}
+
+// =================================================================
+// Toast
+// =================================================================
+let toastTimeout = null;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// =================================================================
+// Contrôles heure
+// =================================================================
+document.getElementById('manualTime').addEventListener('change', (e)=>{
+  const val = e.target.value;
+  if(!val){ manualMinutes = null; }
+  else {
+    const [h,m] = val.split(':').map(Number);
+    manualMinutes = h*60+m;
+  }
+  renderAll();
+});
+
+document.getElementById('useNowBtn').addEventListener('click', ()=>{
+  manualMinutes = null;
+  document.getElementById('manualTime').value = '';
+  renderAll();
+});
+
+document.getElementById('resetLogBtn').addEventListener('click', ()=>{
+  triggerLog = [];
+  renderLog();
+});
+
+// =================================================================
+// Boucle de mise à jour
+// =================================================================
+function tick(){
+  if(manualMinutes === null){
+    renderAll();
+  } else {
+    renderClock();
+  }
+}
+
+renderAll();
+setInterval(tick, 30000);
+</script>
+
+</body>
+</html>
